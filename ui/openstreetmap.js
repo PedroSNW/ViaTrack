@@ -3,7 +3,8 @@ export function releaseMap(){if(map)map.remove();map=null;container=null}
 export function fleetMap(element,rows,selected,icon,select,focus=false){
  if(container!==element){
    releaseMap();container=element;
-   map=L.map(element,{scrollWheelZoom:false,zoomControl:true}).setView([-19.924,-43.966],11);
+   // The dashboard can remove the map while Leaflet still has a zoom timer pending.
+   map=L.map(element,{scrollWheelZoom:false,zoomControl:true,zoomAnimation:false}).setView([-19.924,-43.966],11);
    const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
    const warning=document.createElement('span');warning.className='tile-warning';warning.hidden=true;warning.textContent='Cartografia indisponível. Confira a lista de veículos.';element.append(warning);
    tiles.on('tileerror',()=>warning.hidden=false);

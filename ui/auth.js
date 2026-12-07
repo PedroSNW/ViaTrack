@@ -1,6 +1,43 @@
 let client;
 export const getSupabase = () => client;
 
+function prepareForm(gate, form, notice) {
+  const modes = gate.querySelector('.auth-mode');
+  const submit = form.querySelector('#auth-submit');
+  const password = form.elements.password;
+  const hint = form.querySelector('.password-hint');
+  const title = gate.querySelector('#auth-title');
+  const intro = gate.querySelector('#auth-intro');
+
+  function setMode(mode) {
+    const signup = mode === 'signup';
+    submit.value = mode;
+    submit.textContent = signup ? 'Criar minha conta' : 'Entrar';
+    password.autocomplete = signup ? 'new-password' : 'current-password';
+    password.value = '';
+    hint.hidden = !signup;
+    title.textContent = signup ? 'Crie sua conta' : 'Acesse sua conta';
+    intro.textContent = signup
+      ? 'Cadastre-se para acessar a área do cliente ViaTrack.'
+      : 'Consulte os veículos e equipamentos vinculados ao seu perfil.';
+    modes.querySelectorAll('button').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.authMode === mode));
+    });
+  }
+
+  const page = new URL(location.href);
+  setMode(page.searchParams.get('modo') === 'cadastro' ? 'signup' : 'login');
+  modes.hidden = false;
+  modes.addEventListener('click', event => {
+    const mode = event.target.closest('[data-auth-mode]')?.dataset.authMode;
+    if (!mode || submit.value === mode) return;
+    setMode(mode);
+    history.replaceState(null, '', page.pathname + (mode === 'signup' ? '?modo=cadastro' : ''));
+    notice.textContent = '';
+  });
+  return { submit, modes };
+}
+
 export async function prepareAuth(onRole) {
   const gate = document.querySelector('#auth-gate');
   const shell = document.querySelector('.shell');
@@ -18,6 +55,7 @@ export async function prepareAuth(onRole) {
     });
     const form = gate.querySelector('form');
     form.hidden = false;
+    const { submit, modes } = prepareForm(gate, form, notice);
     const redirectTo = new URL('/', location.origin).href;
     const signOut = document.querySelector('.logout');
 
@@ -57,9 +95,12 @@ export async function prepareAuth(onRole) {
       setTimeout(() => void showAccount(userId, revision), 0);
     });
 
-    if (new URL(location.href).searchParams.has('error')) {
+    const callback = new URL(location.href);
+    const failedCallback = ['error', 'error_code'].some(key => callback.searchParams.has(key)) ||
+      /(?:^#|&)error=/.test(callback.hash);
+    if (failedCallback) {
       notice.textContent = 'O provedor não concluiu o acesso. Tente novamente.';
-      history.replaceState(null, '', '/');
+      history.replaceState(null, '', callback.pathname);
     } else {
       notice.textContent = '';
     }
@@ -72,10 +113,11 @@ export async function prepareAuth(onRole) {
 
     form.onsubmit = async event => {
       event.preventDefault();
-      const action = event.submitter?.value || 'login';
+      const action = event.submitter?.value || submit.value;
       const { email, password } = Object.fromEntries(new FormData(form));
-      const buttons = Array.from(form.querySelectorAll('button'));
+      const buttons = [...form.querySelectorAll('button'), ...modes.querySelectorAll('button')];
       buttons.forEach(button => button.disabled = true);
+      form.setAttribute('aria-busy', 'true');
       notice.textContent = 'Validando acesso…';
       try {
         const result = action === 'google'
@@ -99,6 +141,7 @@ export async function prepareAuth(onRole) {
       } catch {
         notice.textContent = 'Falha de conexão. Tente novamente.';
       } finally {
+        form.removeAttribute('aria-busy');
         buttons.forEach(button => button.disabled = false);
       }
     };
