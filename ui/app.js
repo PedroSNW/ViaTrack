@@ -4,6 +4,9 @@ import { prepareAuth } from './auth.js';
 import { createDemoTelemetry, demoProfiles, statusLabels } from './telemetry.js';
 import { fleetMap,releaseMap } from './map.js';
 import { showRegistry } from './registry.js';
+import { accountStore, preferences } from './account-store.js';
+import { glyph, mountAccountMenu } from './account-menu.js';
+import { categories, showSettings } from './settings.js';
 
 const icons = {
   locate:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
@@ -32,6 +35,7 @@ const readableDate = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Pa
 const source = createDemoTelemetry();
 const state = { role:'client', page:'overview', selected:null, zoom:1, query:'' };
 const pageDescriptions = {
+  settings:['Configurações','Personalize sua conta e sua experiência na ViaTrack.','Personalize sua conta e sua experiência na ViaTrack.'],
   trackers:['Rastreadores','Cadastre os equipamentos vinculados à sua conta.','Consulte os equipamentos vinculados à sua conta.'],
   overview:['Visão geral','Acompanhe a localização e o status da sua frota em um só lugar.','Acompanhe a localização e o status do veículo vinculado à sua conta.'],
   vehicles:['Veículos','Consulte a identificação, o status e a última posição dos veículos.','Consulte a identificação, o status e a última posição do seu veículo.'],
@@ -39,6 +43,16 @@ const pageDescriptions = {
   alerts:['Alertas','Acompanhe os eventos de operação dos veículos.','Acompanhe os eventos de operação do seu veículo.']
 };
 let snapshot;
+let account;
+let closeSettings;
+let closeMenus = [];
+
+function readRoute() {
+  const [page, category] = location.hash.slice(1).split('/');
+  const routes = {dashboard:'overview',veiculos:'vehicles',historico:'history',alertas:'alerts',rastreadores:'trackers',configuracoes:'settings'};
+  state.category = Object.hasOwn(categories,category) ? category : 'perfil';
+  return Object.hasOwn(routes,page) ? routes[page] : preferences.values.start;
+}
 
 
 function announce(message) {
@@ -51,7 +65,11 @@ function mobileMenu(open) {
   byId('menu-toggle').setAttribute('aria-label',open ? 'Fechar menu' : 'Abrir menu');
 }
 
-function changePage(page) {
+function changePage(page, push = false) {
+  if (push) {
+    const hashes = {overview:'dashboard',vehicles:'veiculos',history:'historico',alerts:'alertas',trackers:'rastreadores'};
+    if (hashes[page] && location.hash !== '#' + hashes[page]) history.pushState(null,'','#' + hashes[page]);
+  }
   state.page = page;
   state.query = '';
   mobileMenu(false);
@@ -64,7 +82,7 @@ function filteredVehicles() {
 }
 
 function statusBadge(status) {
-  return '<span class="state-label ' + status + '"><i class="dot"></i>' + statusLabels[status] + '</span>';
+  return '<span class="state-label ' + status + '">' + icon(status) + statusLabels[status] + '</span>';
 }
 
 function renderVehicleList() {
@@ -161,6 +179,8 @@ function renderTable() {
 }
 
 function render() {
+  closeSettings?.();
+  closeSettings = null;
   releaseMap();
   snapshot = source.snapshot(demoProfiles[state.role]);
   const client = state.role === 'client';
@@ -169,17 +189,18 @@ function render() {
   byId('title').textContent = title;
   byId('breadcrumb').textContent = title;
   byId('subtitle').textContent = client ? clientDescription : adminDescription;
-  byId('profile-name').textContent = client ? 'Cliente' : 'Administrador';
-  byId('profile-description').textContent = client ? 'Veículo vinculado' : 'Gestão da frota';
   byId('vehicles-label').textContent = client ? 'Meu veículo' : 'Veículos';
-  byId('avatar').textContent = client ? 'CL' : 'AD';
+  const vehiclesButton = byId('vehicles-label').parentElement;
+  vehiclesButton.title = byId('vehicles-label').textContent;
+  vehiclesButton.setAttribute('aria-label',vehiclesButton.title);
   byId('alert-count').textContent = snapshot.alerts.length;
   document.querySelectorAll('[data-page]').forEach(button => {
     if (button.dataset.page === state.page) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
   byId('content').replaceChildren();
-  if (state.page === 'overview') renderOverview();
+  if (state.page === 'settings') closeSettings = showSettings(byId('content'), state.category, account);
+  else if (state.page === 'overview') renderOverview();
   else if(state.page==='trackers')showRegistry(byId('content'), state.role);
   else if (state.page === 'vehicles') renderVehicles();
   else renderTable();
@@ -191,7 +212,7 @@ document.addEventListener('click',event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.page || button.dataset.open) {
-    changePage(button.dataset.page || button.dataset.open);
+    changePage(button.dataset.page || button.dataset.open, true);
     byId('title').setAttribute('tabindex','-1');
     byId('title').focus();
   }
@@ -206,7 +227,7 @@ document.addEventListener('click',event => {
   if (button.dataset.locate) {
     state.selected = button.dataset.locate;
     state.zoom = 1;
-    changePage('overview');
+    changePage('overview', true);
     renderMap(true);
     announce('Veículo localizado no mapa.');
   }
@@ -237,7 +258,33 @@ document.addEventListener('click',event => {
 });
 
 hydrateIcons(document);
-await prepareAuth(role => {
+for (const hint of document.querySelectorAll('#sidebar [data-lucide]')) hint.innerHTML = glyph(hint.dataset.lucide);
+for (const button of document.querySelectorAll('#sidebar button[data-page]')) {
+  const label = button.textContent.trim().replace(/\d+$/,'');
+  button.title = label;
+  button.setAttribute('aria-label',label);
+}
+function onRoute() {
+  if (!account) return;
+  const page = readRoute();
+  changePage(page);
+  const heading = page === 'settings' ? byId('settings-title') : byId('title');
+  heading.setAttribute('tabindex','-1');
+  heading.focus();
+}
+window.addEventListener('hashchange',onRoute);
+await prepareAuth(async (role,user,client,storageKey) => {
+  closeMenus.forEach(close => close());
+  closeSettings?.();
+  closeSettings = null;
+  account?.dispose();
+  releaseMap();
+  byId('content').replaceChildren();
+  byId('announcement').textContent = '';
+  const store = account = accountStore(client,user,role,storageKey);
   state.role = role;
-  changePage('overview');
+  state.selected = null;
+  closeMenus = ['panel-account','sidebar-account'].map(id => mountAccountMenu(byId(id),store));
+  await Promise.race([store.ready,new Promise(resolve => setTimeout(resolve,900))]);
+  if (store === account && !document.querySelector('.shell').hidden) changePage(readRoute());
 });

@@ -20,8 +20,9 @@ for (const file of ['gsap.min.js', 'ScrollTrigger.min.js']) {
 cpSync('node_modules/lucide-static/LICENSE', 'public/media/lucide.LICENSE');
 
 let home = readFileSync('ui/index.html', 'utf8');
-const iconNames = new Set([...home.matchAll(/data-lucide="([a-z-]+)"/g)].map(match => match[1]));
-iconNames.add('x');
+const iconMarkup = home + readFileSync('ui/painel.html', 'utf8');
+const iconNames = new Set([...iconMarkup.matchAll(/data-lucide="([a-z-]+)"/g)].map(match => match[1]));
+for (const name of ['x','house','settings','user-round','chevron-down','palette','accessibility','log-out','sliders-horizontal','shield-check','circle-help']) iconNames.add(name);
 const symbols = [...iconNames].map(name => {
   const icon = readFileSync('node_modules/lucide-static/icons/' + name + '.svg', 'utf8');
   const markup = icon.match(/<svg\b[^>]*>([\s\S]+)<\/svg>/)[1].trim();

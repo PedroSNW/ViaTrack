@@ -1,8 +1,8 @@
-﻿
+
 const header = document.querySelector('.site-header');
 const toggle = document.querySelector('.menu-toggle');
 const nav = document.querySelector('#site-nav');
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const reduceMotion = window.viatrackPreferences.motion;
 
 function setMenu(open, restoreFocus = false) {
   toggle.setAttribute('aria-expanded', String(open));
@@ -119,48 +119,57 @@ if (config) {
 }
 
 import { setupDemo } from './site-demo.js';
+import { showPublicAccount } from './account-menu.js';
 setupDemo(reduceMotion);
+void showPublicAccount();
 
 if (window.gsap && window.ScrollTrigger) {
   gsap.registerPlugin(ScrollTrigger);
-  const media = gsap.matchMedia();
-  media.add('(prefers-reduced-motion: no-preference)', () => {
-    const hero = document.querySelector('.hero');
-    const heroObserver = new IntersectionObserver(([entry]) => {
-      hero.classList.toggle('hero-motion', entry.isIntersecting);
-    });
-    heroObserver.observe(hero);
-    gsap.timeline({ defaults: { ease: 'power3.out' } })
-      .from('.hero-visual > img', { scale: 1.055, opacity: .45, duration: 1.55 }, 0)
-      .from('.hero .kicker', { y: 10, opacity: 0, duration: .45 }, 0)
-      .fromTo('.hero h1 span', { clipPath: 'inset(0 0 100% 0)', y: 19 }, {
-        clipPath: 'inset(-5% 0 -5% 0)', y: 0, duration: .68, stagger: .08, clearProps: 'clipPath,transform'
-      }, .04)
-      .from('.hero-copy, .hero .actions', { y: 11, opacity: .55, duration: .45, stagger: .1 }, .18)
-      .from('.hero-phone', { y: 26, opacity: 0, rotate: 3, duration: .9 }, .25)
-      .from('.route-trace', { strokeDashoffset: 1, duration: 1.5 }, .28);
+  let media;
+  function setupMotion() {
+    media?.revert();
+    if (reduceMotion.matches) return;
+    media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion: no-preference)', context => {
+      const hero = document.querySelector('.hero');
+      const heroObserver = new IntersectionObserver(([entry]) => {
+        hero.classList.toggle('hero-motion', entry.isIntersecting);
+      });
+      heroObserver.observe(hero);
+      gsap.timeline({ defaults: { ease: 'power3.out' } })
+        .from('.hero-visual > img', { scale: 1.055, opacity: .45, duration: 1.55 }, 0)
+        .from('.hero .kicker', { y: 10, opacity: 0, duration: .45 }, 0)
+        .fromTo('.hero h1 span', { clipPath: 'inset(0 0 100% 0)', y: 19 }, {
+          clipPath: 'inset(-5% 0 -5% 0)', y: 0, duration: .68, stagger: .08, clearProps: 'clipPath,transform'
+        }, .04)
+        .from('.hero-copy, .hero .actions', { y: 11, opacity: .55, duration: .45, stagger: .1 }, .18)
+        .from('.hero-phone', { y: 26, opacity: 0, rotate: 3, duration: .9 }, .25)
+        .from('.route-trace', { strokeDashoffset: 1, duration: 1.5 }, .28);
 
-    ScrollTrigger.batch('[data-reveal]', {
-      start: 'top 92%',
-      once: true,
-      onEnter(nodes) {
-        gsap.fromTo(nodes, { y: 24, opacity: .62 }, {
-          y: 0, opacity: 1, duration: .6, stagger: .1, ease: 'power2.out', clearProps: 'transform,opacity',
-          onStart: () => nodes.forEach(node => node.classList.add('revealed'))
-        });
-      }
+      ScrollTrigger.batch('[data-reveal]', {
+        start: 'top 92%',
+        once: true,
+        onEnter: context.add(null, nodes => {
+          gsap.fromTo(nodes, { y: 24, opacity: .62 }, {
+            y: 0, opacity: 1, duration: .6, stagger: .1, ease: 'power2.out', clearProps: 'transform,opacity',
+            onStart: () => nodes.forEach(node => node.classList.add('revealed'))
+          });
+        })
+      });
+      return () => {
+        heroObserver.disconnect();
+        hero.classList.remove('hero-motion');
+      };
     });
-    return () => {
-      heroObserver.disconnect();
-      hero.classList.remove('hero-motion');
-    };
-  });
-  media.add('(min-width: 57rem) and (prefers-reduced-motion: no-preference)', () => {
-    gsap.to('.hero-visual > img', {
-      yPercent: 9,
-      ease: 'none',
-      scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }
+    media.add('(min-width: 57rem) and (prefers-reduced-motion: no-preference)', () => {
+      gsap.to('.hero-visual > img', {
+        yPercent: 9,
+        ease: 'none',
+        scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }
+      });
     });
-  });
+  }
+  setupMotion();
+  reduceMotion.addEventListener('change',setupMotion);
 }
 

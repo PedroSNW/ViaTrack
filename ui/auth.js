@@ -1,3 +1,4 @@
+import { openSession } from './session.js';
 let client;
 export const getSupabase = () => client;
 
@@ -43,26 +44,17 @@ export async function prepareAuth(onRole) {
   const shell = document.querySelector('.shell');
   const notice = gate.querySelector('[role=status]');
   try {
-    const response = await fetch('/api/auth-config.json');
-    if (!response.ok) throw new Error();
-    const config = await response.json();
-    if (!config.enabled) {
-      throw new Error('Autenticação desativada');
-    }
-
-    client = window.supabase.createClient(config.url, config.publishableKey, {
-      auth: { flowType: 'pkce' }
-    });
+    const sessionTools = await openSession();
+    client = sessionTools.client;
     const form = gate.querySelector('form');
     form.hidden = false;
     const { submit, modes } = prepareForm(gate, form, notice);
     const redirectTo = new URL('/', location.origin).href;
-    const signOut = document.querySelector('.logout');
 
     let activeUserId = null;
     let sessionRevision = 0;
 
-    async function showAccount(userId, revision) {
+    async function showAccount(user, revision) {
       let role = 'client';
       try {
         const { data, error } = await client.rpc('is_viatrack_administrator');
@@ -70,10 +62,10 @@ export async function prepareAuth(onRole) {
       } catch {
         // A failed role lookup grants only client access.
       }
-      if (sessionRevision !== revision || activeUserId !== userId) return;
+      if (sessionRevision !== revision || activeUserId !== user.id) return;
       gate.hidden = true;
       shell.hidden = false;
-      onRole(role);
+      onRole(role, user, client, sessionTools.storageKey);
     }
 
     client.auth.onAuthStateChange((event, session) => {
@@ -81,18 +73,23 @@ export async function prepareAuth(onRole) {
         ++sessionRevision;
         activeUserId = null;
         shell.hidden = true;
+        window.viatrackPreferences.use(null);
         location.replace('/');
         return;
       }
       const userId = session?.user.id ?? null;
-      if (!userId || userId === activeUserId) return;
+      if (!userId) {
+        window.viatrackPreferences.use(null);
+        return;
+      }
+      if (userId === activeUserId) return;
       activeUserId = userId;
       const revision = ++sessionRevision;
       gate.hidden = false;
       shell.hidden = true;
       notice.textContent = 'Carregando perfil…';
       // Supabase Auth callbacks run while the session lock is held.
-      setTimeout(() => void showAccount(userId, revision), 0);
+      setTimeout(() => void showAccount(session.user, revision), 0);
     });
 
     const callback = new URL(location.href);
@@ -104,12 +101,6 @@ export async function prepareAuth(onRole) {
     } else {
       notice.textContent = '';
     }
-
-    signOut.onclick = async event => {
-      event.preventDefault();
-      const { error } = await client.auth.signOut();
-      if (error) window.alert('Não foi possível sair. Tente novamente.');
-    };
 
     form.onsubmit = async event => {
       event.preventDefault();

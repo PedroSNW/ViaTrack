@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
@@ -15,6 +15,8 @@
   <link rel="icon" type="image/svg+xml" href="/media/viatrack.svg">
   <link rel="preload" as="image" href="/media/hero.jpg" imagesrcset="/media/hero-small.jpg 750w, /media/hero.jpg 1500w" imagesizes="(max-width: 43rem) 100vw, (max-width: 65rem) 74vw, 68vw" fetchpriority="high">
   <link rel="stylesheet" href="/site.css">
+  <script src="/preferences.js"></script>
+  <link rel="stylesheet" href="/customization.css">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ViaTrack","inLanguage":"pt-BR","description":"Plataforma web de monitoramento veicular."}</script>
   <script>
     const callback = new URL(location.href);
@@ -44,6 +46,7 @@
       <div class="header-actions">
         <a class="login-link" href="/painel.html"><i data-lucide="log-in"></i> Entrar</a>
         <a class="button button-small button-bright" href="#contato">Começar</a>
+        <div id="public-account" class="account-menu" hidden></div>
       </div>
     </div>
   </header>
@@ -272,6 +275,7 @@
       <p class="copyright">© ViaTrack. Todos os direitos reservados.</p>
     </div>
   </footer>
+<p id="account-toast" class="account-toast" role="status"></p>
 </body>
 </html>
 

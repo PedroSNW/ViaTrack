@@ -9,7 +9,9 @@
 <title>ViaTrack | Área do cliente</title>
 <link rel="icon" type="image/svg+xml" href="/media/viatrack.svg">
 <link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="styles.css"><script src="leaflet.js"></script><script src="supabase-sdk.js"></script>
+<script src="/preferences.js"></script>
 <link rel="stylesheet" href="/account.css">
+<link rel="stylesheet" href="/customization.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -42,7 +44,7 @@
 </section>
 <div class="shell" hidden>
   <aside id="sidebar" class="sidebar">
-    <div class="brand"><img class="brand-logo" src="/media/viatrack.svg" width="41" height="41" alt=""><div>Via<span>Track</span><small>INTELIGÊNCIA VEICULAR</small></div></div>
+    <a class="brand" href="/" aria-label="ViaTrack, voltar ao site inicial"><img class="brand-logo" src="/media/viatrack.svg" width="41" height="41" alt=""><div>Via<span>Track</span><small>INTELIGÊNCIA VEICULAR</small></div></a>
     <div class="workspace"><span class="office" data-icon="building"></span><div><strong>Central de operações</strong></div></div>
     <nav aria-label="Menu principal"><p class="nav-label">OPERAÇÃO</p>
       <button data-page="overview" class="nav-button" type="button"><i data-icon="grid"></i>Visão geral</button>
@@ -51,12 +53,15 @@
       <button data-page="alerts" class="nav-button" type="button"><i data-icon="bell"></i>Alertas<span id="alert-count" class="nav-count"></span></button>
     <button class="nav-button" data-page="trackers"><i data-icon="locate"></i>Rastreadores</button></nav>
     <div class="sidebar-bottom">
-      <a class="logout" href="/">Sair da conta</a><div class="side-profile"><div class="avatar" id="avatar">CL</div><div><strong id="profile-name">Cliente</strong><small id="profile-description">Veículo vinculado</small></div></div>
+      <a class="nav-button" href="/" aria-label="Voltar ao site inicial" title="Voltar ao site inicial"><i data-lucide="house"></i><span>Voltar ao site inicial</span></a>
+      <a class="nav-button" href="#configuracoes" aria-label="Configurações" title="Configurações"><i data-lucide="settings"></i><span>Configurações</span></a>
+      <div id="sidebar-account" class="account-menu"></div>
     </div>
   </aside>
   <div class="main-shell">
     <header class="topbar">
       <div class="breadcrumb"><button id="menu-toggle" class="icon-button mobile-only" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button><i data-icon="building"></i><span>Operações</span><i class="crumb-divider" data-icon="chevronRight"></i><strong id="breadcrumb">Visão geral</strong></div>
+      <div id="panel-account" class="account-menu"></div>
     </header>
     <main id="main">
       <div class="page-heading"><div><h1 id="title">Visão geral</h1><p id="subtitle"></p></div><button id="refresh" class="button primary" type="button"><i data-icon="refresh"></i>Atualizar painel</button></div>
@@ -82,5 +87,6 @@
   </div>
   <div class="overview-footer"><span><i data-icon="clock"></i> <span id="updated-at"></span></span></div>
 </template>
+<p id="account-toast" class="account-toast" role="status"></p>
 </body>
 </html>
