@@ -45,7 +45,7 @@ const pageDescriptions = {
 let snapshot;
 let account;
 let closeSettings;
-let closeMenus = [];
+let closeMenu;
 
 function readRoute() {
   const [page, category] = location.hash.slice(1).split('/');
@@ -274,7 +274,7 @@ function onRoute() {
 }
 window.addEventListener('hashchange',onRoute);
 await prepareAuth(async (role,user,client,storageKey) => {
-  closeMenus.forEach(close => close());
+  closeMenu?.();
   closeSettings?.();
   closeSettings = null;
   account?.dispose();
@@ -284,7 +284,7 @@ await prepareAuth(async (role,user,client,storageKey) => {
   const store = account = accountStore(client,user,role,storageKey);
   state.role = role;
   state.selected = null;
-  closeMenus = ['panel-account','sidebar-account'].map(id => mountAccountMenu(byId(id),store));
+  closeMenu = mountAccountMenu(byId('panel-account'),store);
   await Promise.race([store.ready,new Promise(resolve => setTimeout(resolve,900))]);
   if (store === account && !document.querySelector('.shell').hidden) changePage(readRoute());
 });

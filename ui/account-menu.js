@@ -4,13 +4,10 @@ import { openSession } from './session.js';
 
 export const roleLabel = role => role === 'admin' ? 'Administrador' : 'Cliente';
 export const glyph = name => '<svg class="account-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/media/icons.svg#' + name + '"></use></svg>';
-export const accountLinks = [
+const accountLinks = [
   ['house','Voltar ao site inicial','/'],
   ['layout-dashboard','Meu dashboard','/painel.html#dashboard'],
-  ['user-round','Meu perfil','/painel.html#configuracoes/perfil'],
   ['settings','Configurações','/painel.html#configuracoes'],
-  ['palette','Aparência','/painel.html#configuracoes/aparencia'],
-  ['accessibility','Acessibilidade','/painel.html#configuracoes/acessibilidade'],
   ['circle-help','Ajuda','/#perguntas']
 ];
 
@@ -81,7 +78,9 @@ export function mountAccountMenu(host, store, { compact = false } = {}) {
       popup.hidden = false;
       trigger.setAttribute('aria-expanded','true');
       for (const link of popup.querySelectorAll('a')) {
-        if (link.href === location.href) link.setAttribute('aria-current','page');
+        const insideSettings = link.hash === '#configuracoes' && link.pathname === location.pathname &&
+          location.hash.startsWith('#configuracoes/');
+        if (link.href === location.href || insideSettings) link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       }
     }
