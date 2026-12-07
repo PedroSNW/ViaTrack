@@ -1,69 +1,277 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="ViaTrack, central de rastreamento veicular.">
-<title>ViaTrack | Monitoramento de frota</title>
-<link rel="stylesheet" href="leaflet.css"><link rel="stylesheet" href="styles.css"><script src="leaflet.js"></script><script src="supabase-sdk.js"></script>
-<script type="module" src="app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080f1c">
+  <meta name="description" content="Conheça a ViaTrack, plataforma web de monitoramento veicular. Explore a demonstração de mapa, frota e histórico de posições.">
+  <meta property="og:title" content="ViaTrack | Monitoramento veicular">
+  <meta property="og:description" content="Conheça o painel ViaTrack e explore uma demonstração interativa de monitoramento veicular.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ViaTrack">
+  <meta property="og:locale" content="pt_BR">
+  <!-- site-origin -->
+  <title>ViaTrack | Monitoramento veicular</title>
+  <link rel="icon" type="image/svg+xml" href="/media/viatrack.svg">
+  <link rel="preload" as="image" href="/media/hero.jpg" imagesrcset="/media/hero-small.jpg 750w, /media/hero.jpg 1500w" imagesizes="(max-width: 43rem) 100vw, (max-width: 65rem) 74vw, 68vw" fetchpriority="high">
+  <link rel="stylesheet" href="/site.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ViaTrack","inLanguage":"pt-BR","description":"Plataforma web de monitoramento veicular."}</script>
+  <script>
+    const callback = new URL(location.href);
+    if (['code', 'error', 'error_code'].some(key => callback.searchParams.has(key)) ||
+        /^#(?:access_token|error)=/.test(callback.hash)) {
+      location.replace('/painel.html' + callback.search + callback.hash);
+    }
+  </script>
+  <script defer src="/vendor/gsap.min.js"></script>
+  <script defer src="/vendor/ScrollTrigger.min.js"></script>
+  <script type="module" src="/site.js"></script>
 </head>
 <body>
-<section id="auth-gate" class="auth-gate">
-  <div class="panel auth-card">
-    <div class="auth-brand">Via<span>Track</span></div>
-    <h1>Acesse sua conta</h1>
-    <form hidden>
-      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
-      <label>Senha<input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
-      <button class="button primary" value="login">Entrar</button>
-      <button class="button" value="signup">Criar conta</button>
-      <button class="button google-login" value="google" formnovalidate>Continuar com Google</button>
-    </form>
-    <p role="status" aria-live="polite">Carregando acesso…</p>
-  </div>
-</section>
-<div class="shell" hidden>
-  <aside id="sidebar" class="sidebar">
-    <div class="brand"><span class="brand-logo" data-icon="locate"></span><div>Via<span>Track</span><small>INTELIGÊNCIA VEICULAR</small></div></div>
-    <div class="workspace"><span class="office" data-icon="building"></span><div><strong>Central de operações</strong></div></div>
-    <nav aria-label="Menu principal"><p class="nav-label">OPERAÇÃO</p>
-      <button data-page="overview" class="nav-button" type="button"><i data-icon="grid"></i>Visão geral</button>
-      <button data-page="vehicles" class="nav-button" type="button"><i data-icon="car"></i><span id="vehicles-label">Veículos</span></button>
-      <button data-page="history" class="nav-button" type="button"><i data-icon="history"></i>Histórico</button>
-      <button data-page="alerts" class="nav-button" type="button"><i data-icon="bell"></i>Alertas<span id="alert-count" class="nav-count"></span></button>
-    <button class="nav-button" data-page="trackers"><i data-icon="locate"></i>Rastreadores</button></nav>
-    <div class="sidebar-bottom">
-      <a class="logout" href="/">Sair da conta</a><div class="side-profile"><div class="avatar" id="avatar">CL</div><div><strong id="profile-name">Cliente</strong><small id="profile-description">Veículo vinculado</small></div></div>
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <header class="site-header">
+    <div class="wrap header-layout">
+      <a class="wordmark" href="/" aria-label="ViaTrack, início"><img src="/media/viatrack.svg" width="36" height="36" alt=""><span>Via<span>Track</span></span></a>
+      <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Abrir menu" hidden><i data-lucide="menu"></i></button>
+      <nav id="site-nav" aria-label="Navegação principal">
+        <a href="#inicio" aria-current="location">Início</a>
+        <a href="#funcionalidades">Funcionalidades</a>
+        <a href="#solucoes">Soluções</a>
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#sobre">Sobre nós</a>
+        <a href="#contato">Contato</a>
+      </nav>
+      <div class="header-actions">
+        <a class="login-link" href="/painel.html"><i data-lucide="log-in"></i> Entrar</a>
+        <a class="button button-small button-bright" href="#contato">Começar</a>
+      </div>
     </div>
-  </aside>
-  <div class="main-shell">
-    <header class="topbar">
-      <div class="breadcrumb"><button id="menu-toggle" class="icon-button mobile-only" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button><i data-icon="building"></i><span>Operações</span><i class="crumb-divider" data-icon="chevronRight"></i><strong id="breadcrumb">Visão geral</strong></div>
-    </header>
-    <main id="main">
-      <div class="page-heading"><div><h1 id="title">Visão geral</h1><p id="subtitle"></p></div><button id="refresh" class="button primary" type="button"><i data-icon="refresh"></i>Atualizar painel</button></div>
-      <section id="content" aria-label="Conteúdo do painel"></section>
-      <div id="announcement" class="visually-hidden" role="status"></div>
-    </main>
-  </div>
-</div>
-<template id="overview-template">
-  <div id="metrics" class="metrics"></div>
-  <div class="dashboard">
-    <section class="panel map-panel" aria-label="Mapa da operação">
-      <div class="panel-heading"><div><h2>Mapa da operação</h2><p>Belo Horizonte, MG</p></div><div id="marker-counter" class="pill"></div></div>
-      <div class="map" id="map">
-        </div><div class="legend"><span><i class="dot moving"></i>Em movimento</span><span><i class="dot stopped"></i>Parado</span><span><i class="dot offline"></i>Sem sinal</span></div>
+  </header>
+
+  <main id="conteudo" tabindex="-1">
+    <section class="hero" id="inicio" aria-labelledby="hero-title">
+      <div class="hero-visual" aria-hidden="true">
+        <img src="/media/hero.jpg" srcset="/media/hero-small.jpg 750w, /media/hero.jpg 1500w" sizes="(max-width: 43rem) 100vw, (max-width: 65rem) 74vw, 68vw" alt="" width="1500" height="1000" fetchpriority="high">
+        <div class="hero-grid"></div>
+        <svg class="hero-route" viewBox="0 0 760 460" fill="none">
+          <path class="route-base" d="M20 400 150 400 230 323 355 323 455 215 630 215 722 126"/>
+          <path class="route-trace" pathLength="1" d="M20 400 150 400 230 323 355 323 455 215 630 215 722 126"/>
+          <circle cx="230" cy="323" r="5"/><circle cx="455" cy="215" r="5"/>
+          <circle class="signal-ripple" cx="722" cy="126" r="15"/><circle cx="722" cy="126" r="6"/>
+        </svg>
+        <div class="hero-phone">
+          <span class="phone-speaker"></span>
+          <div class="phone-head"><img src="/media/viatrack.svg" alt="" width="22" height="22"> ViaTrack</div>
+          <div class="phone-map">
+            <svg viewBox="0 0 120 155" preserveAspectRatio="none"><path class="phone-streets" d="M-20 31 35 65 148 42 M-5 112 55 100 130 129 M23-10 34 64 110 163 M74-7 66 56 49 155 M-15 78 51 120 116 89 M119 3 89 59 90 151"/><path class="phone-track" d="M23 118 55 100 67 55 93 49"/><circle cx="93" cy="49" r="7"/></svg>
+            <span>Simulação</span>
+          </div>
+          <div class="phone-info"><strong>Veículo 01</strong><small>Em movimento</small></div>
+        </div>
+      </div>
+      <div class="wrap hero-content">
+        <p class="kicker"><span></span> Monitoramento veicular</p>
+        <h1 id="hero-title"><span>Seu veículo.</span><span>Seu controle.</span><span class="hero-accent">Sua tranquilidade.</span></h1>
+        <p class="hero-copy">Acompanhe veículos, consulte o status da operação e organize sua frota em um painel que cabe na palma da mão.</p>
+        <div class="actions">
+          <a class="button button-bright" href="#contato">Conheça a ViaTrack</a>
+          <a class="button button-outline" href="#demonstracao"><i data-lucide="play"></i> Ver demonstração</a>
+        </div>
+      </div>
     </section>
-    <section class="panel fleet-panel" aria-label="Veículos no mapa">
-      <div class="panel-heading"><div><h2 id="fleet-title">Veículos</h2><p id="fleet-subtitle">Selecione para localizar no mapa</p></div><i class="panel-icon" data-icon="car"></i></div>
-      <div class="fleet-tools"><label class="search"><i data-icon="search"></i><input id="vehicle-search" type="search" placeholder="Buscar veículo, placa ou identificação" aria-label="Buscar veículo, placa ou identificação"></label></div>
-      <div id="vehicle-list" class="vehicle-list"></div>
-      <div class="fleet-footer"><button type="button" class="text-button" data-open="vehicles">Abrir lista de veículos <i data-icon="list"></i></button></div>
+
+    <section class="trust-strip" aria-label="Diferenciais da ViaTrack">
+      <ul class="wrap trust-layout">
+        <li><i data-lucide="map-pin"></i><span><strong>Posições no mapa</strong><small>Contexto para cada veículo</small></span></li>
+        <li><i data-lucide="layout-dashboard"></i><span><strong>Gestão centralizada</strong><small>Veículos e equipamentos</small></span></li>
+        <li><i data-lucide="smartphone"></i><span><strong>Acesso pelo navegador</strong><small>No celular e no computador</small></span></li>
+        <li><i data-lucide="shield-check"></i><span><strong>Acesso por perfil</strong><small>Permissões da sua conta</small></span></li>
+      </ul>
     </section>
-  </div>
-  <div class="overview-footer"><span><i data-icon="clock"></i> <span id="updated-at"></span></span></div>
-</template>
+
+    <section class="section features" id="funcionalidades" aria-labelledby="features-title">
+      <div class="wrap feature-grid">
+        <div class="section-copy" data-reveal>
+          <p class="kicker"><span></span> Funcionalidades</p>
+          <h2 id="features-title">Decida com a operação <em>à vista.</em></h2>
+          <p>Quando as informações ficam dispersas, até uma consulta simples toma tempo. A ViaTrack reúne o mapa, os veículos e os registros da operação no mesmo painel.</p>
+          <a class="button button-dark" href="#demonstracao">Testar o painel</a>
+        </div>
+        <div class="feature-list" data-reveal>
+          <article><i data-lucide="map-pin"></i><div><h3>Encontre o veículo no mapa</h3><p>Selecione um veículo e consulte a região e o status da última posição disponível.</p></div></article>
+          <article><i data-lucide="history"></i><div><h3>Consulte o histórico da operação</h3><p>Veja os registros de posição e status disponíveis para entender o que aconteceu ao longo do trajeto.</p></div></article>
+          <article><i data-lucide="car-front"></i><div><h3>Organize veículos e rastreadores</h3><p>Consulte os itens vinculados à conta. Os cadastros e a visão da frota seguem as permissões do perfil.</p></div></article>
+          <p class="product-note"><i data-lucide="info"></i> A posição real depende do envio de telemetria. O painel atual inclui uma frota de exemplo.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section demo-section" id="demonstracao" aria-labelledby="demo-title">
+      <div class="wrap">
+        <div class="section-intro" data-reveal>
+          <div><p class="kicker"><span></span> Plataforma</p><h2 id="demo-title">Experimente o painel.</h2></div>
+          <p>Selecione um veículo e simule seu deslocamento para ver como mapa, status e histórico se conectam.</p>
+        </div>
+        <div class="demo-frame" data-reveal>
+          <div class="demo-top">
+            <div><img src="/media/viatrack.svg" alt="" width="32" height="32"><strong>Mapa da operação</strong></div>
+            <span class="demo-tag"><i data-lucide="flask-conical"></i> Dados simulados</span>
+          </div>
+          <div class="demo-layout">
+            <div class="demo-map" role="img" aria-label="Mapa ilustrativo com o trajeto simulado do veículo selecionado">
+              <svg viewBox="0 0 720 500" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <pattern id="blocks" width="64" height="58" patternUnits="userSpaceOnUse" patternTransform="rotate(21)">
+                    <rect width="64" height="58" fill="#142746"/>
+                    <path d="M0 29H64 M32 0V58" stroke="#213954" stroke-width="5"/>
+                    <path d="M0 29H64 M32 0V58" stroke="#344c64" stroke-width="1"/>
+                  </pattern>
+                  <linearGradient id="route-gradient"><stop stop-color="#357bfc"/><stop offset="1" stop-color="#5ae6ff"/></linearGradient>
+                </defs>
+                <rect width="720" height="500" fill="url(#blocks)"/>
+                <path d="M-40 268Q100 150 191 230T390 240Q444 194 527 320T773 283" fill="none" stroke="#102337" stroke-width="47"/>
+                <path d="M-40 268Q100 150 191 230T390 240Q444 194 527 320T773 283" fill="none" stroke="#0d3653" stroke-width="29"/>
+                <g class="map-roads"><path d="M-5 415 167 302 307 305 420 197 540 212 721 52"/><path d="M42-20 132 95 226 129 254 245 345 362 514 506"/><path d="M548-12 466 101 301 120 167 302 188 511"/><path d="M-17 135 132 95 301 120 466 101 720 176"/><path d="M-3 472 141 419 275 415 408 360 521 391 720 354"/></g>
+                <g class="map-areas"><text x="244" y="95">PAMPULHA</text><text x="413" y="336">CENTRO</text><text x="242" y="388">BARREIRO</text></g>
+                <path id="demo-route-ghost" class="demo-route-ghost" d="M226 129 301 120 396 111 466 101 498 57"/>
+                <path id="demo-route" class="demo-route-line" d="M226 129 301 120 396 111 466 101 498 57"/>
+                <g id="demo-marker" transform="translate(226 129)"><circle r="22" class="demo-marker-wave"/><circle r="12" class="demo-marker-core"/><circle r="4" fill="#fff"/></g>
+              </svg>
+              <span class="map-annotation">Mapa ilustrativo · Belo Horizonte</span>
+            </div>
+            <div class="demo-sidebar">
+              <p class="demo-list-title">Veículos da demonstração</p>
+              <div class="demo-vehicles" aria-label="Selecionar veículo">
+                <button type="button" data-vehicle="0" aria-pressed="true"><i data-lucide="car-front"></i><span><strong>Carro 01</strong><small>Pampulha</small></span></button>
+                <button type="button" data-vehicle="1" aria-pressed="false"><i data-lucide="truck"></i><span><strong>Utilitário 02</strong><small>Centro</small></span></button>
+                <button type="button" data-vehicle="2" aria-pressed="false"><i data-lucide="truck"></i><span><strong>Van 03</strong><small>Barreiro</small></span></button>
+              </div>
+              <div class="demo-summary" aria-live="polite">
+                <span class="vehicle-status stopped" id="demo-status">Parado</span>
+                <strong id="demo-reading">0 km/h</strong>
+              </div>
+              <div class="demo-controls">
+                <button type="button" class="button button-dark" id="demo-play">Simular trajeto</button>
+                <button type="button" class="button" id="demo-reset" hidden>Reiniciar</button>
+              </div>
+              <details class="demo-history"><summary>Histórico simulado</summary><ol id="demo-history"><li>Posição inicial em Pampulha.</li></ol></details>
+            </div>
+          </div>
+        </div>
+        <a class="underlink" href="#contato">Quero começar com a ViaTrack</a>
+      </div>
+    </section>
+
+    <section class="section solutions" id="solucoes" aria-labelledby="solutions-title">
+      <div class="wrap">
+        <div class="section-intro" data-reveal>
+          <div><p class="kicker"><span></span> Soluções</p><h2 id="solutions-title">Cada veículo tem uma rotina.</h2></div>
+          <p>Do uso diário à operação de transporte, descubra como o painel pode ajudar a organizar seus veículos.</p>
+        </div>
+        <div class="solutions-layout" data-reveal>
+          <article class="solution-card solution-main">
+            <img src="/media/hero-small.jpg" alt="Carro prata em uma garagem com iluminação azul" width="750" height="500" loading="lazy" decoding="async">
+            <div><h3>Carros particulares</h3><p>Consulte a última posição disponível do carro sem precisar ligar para quem está com ele.</p><a class="underlink" href="#contato" data-interest="Carros particulares">Conhecer a solução <span class="sr-only">para carros particulares</span></a></div>
+          </article>
+          <article class="solution-card">
+            <img src="/media/moto.jpg" alt="Motocicleta grafite estacionada ao anoitecer" width="960" height="640" loading="lazy" decoding="async">
+            <div><h3>Motocicletas</h3><p>Confira o status e a última posição registrada durante a rotina de trabalho ou lazer.</p><a class="underlink" href="#contato" data-interest="Motocicletas">Conhecer a solução <span class="sr-only">para motocicletas</span></a></div>
+          </article>
+          <article class="solution-card">
+            <img src="/media/frota.jpg" alt="Utilitários prateados em um centro logístico" width="960" height="640" loading="lazy" decoding="async">
+            <div><h3>Frotas empresariais</h3><p>Consulte veículos, equipamentos e status da operação em uma única tela.</p><a class="underlink" href="#contato" data-interest="Frotas empresariais">Conhecer a solução <span class="sr-only">para frotas empresariais</span></a></div>
+          </article>
+          <article class="solution-card">
+            <img src="/media/app.jpg" alt="Sedã escuro aguardando em frente a um edifício" width="960" height="640" loading="lazy" decoding="async">
+            <div><h3>Motoristas de aplicativo</h3><p>Acesse o painel pelo celular entre uma corrida e outra para consultar o histórico disponível.</p><a class="underlink" href="#contato" data-interest="Motoristas de aplicativo">Conhecer a solução <span class="sr-only">para motoristas de aplicativo</span></a></div>
+          </article>
+          <article class="solution-card">
+            <img src="/media/transporte.jpg" alt="Caminhão prateado em um centro de distribuição" width="960" height="640" loading="lazy" decoding="async">
+            <div><h3>Empresas de transporte</h3><p>Compare os status dos veículos e identifique quais estão em deslocamento ou sem sinal.</p><a class="underlink" href="#contato" data-interest="Empresas de transporte">Conhecer a solução <span class="sr-only">para empresas de transporte</span></a></div>
+          </article>
+        </div>
+        <p class="solutions-note">A disponibilidade de posições reais depende da integração do equipamento.</p>
+      </div>
+    </section>
+
+    <section class="section steps-section" id="como-funciona" aria-labelledby="steps-title">
+      <div class="wrap">
+        <div class="section-copy" data-reveal><p class="kicker"><span></span> Como funciona</p><h2 id="steps-title">Do primeiro acesso ao mapa.</h2></div>
+        <ol class="steps" data-reveal>
+          <li><i data-lucide="layout-dashboard"></i><h3>Explore a demonstração</h3><p>Teste a seleção de veículos, o mapa e o histórico com a frota de exemplo.</p></li>
+          <li><i data-lucide="user-round"></i><h3>Acesse sua conta</h3><p>Entre pelo navegador com e-mail e senha ou com sua conta Google.</p></li>
+          <li><i data-lucide="radio"></i><h3>Valide o equipamento</h3><p>Para enviar posições reais, o rastreador precisa estar instalado, configurado e integrado à plataforma.</p></li>
+          <li><i data-lucide="map-pin"></i><h3>Consulte as posições</h3><p>Use o painel para consultar os veículos e os registros que estiverem disponíveis para sua conta.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section use-section" id="sobre" aria-labelledby="use-title">
+      <div class="wrap use-layout">
+        <div class="section-copy" data-reveal>
+          <p class="kicker"><span></span> Sobre a ViaTrack</p>
+          <h2 id="use-title">Como o painel ajuda no dia a dia.</h2>
+          <p>A ViaTrack reúne informações de veículos e equipamentos em um painel web para quem cuida de um carro ou coordena uma frota.</p>
+        </div>
+        <div class="story-carousel" data-reveal aria-label="Cenários de uso">
+          <div class="story-heading"><span>Cenários hipotéticos</span><div class="story-controls"><button type="button" id="story-prev" aria-label="Cenário anterior" aria-controls="stories"><i data-lucide="chevron-left"></i></button><button type="button" id="story-next" aria-label="Próximo cenário" aria-controls="stories"><i data-lucide="chevron-right"></i></button></div></div>
+          <div class="stories" id="stories" tabindex="0" aria-label="Exemplos de uso, use as setas ou deslize">
+            <article class="story"><i data-lucide="car-front"></i><h3>Carro compartilhado em casa</h3><p>Quando pessoas da mesma família usam o mesmo carro, a última posição registrada ajuda a conferir se ele está em casa, no trabalho ou a caminho.</p></article>
+            <article class="story"><i data-lucide="truck"></i><h3>Frota na troca de turno</h3><p>Quem assume o turno consulta os status lado a lado para identificar os veículos em rota, parados ou que deixaram de enviar posições.</p></article>
+            <article class="story"><i data-lucide="map-pin"></i><h3>Entre uma corrida e outra</h3><p>Ao fim do expediente, o motorista pode abrir o painel pelo celular e consultar os registros disponíveis antes de guardar o veículo.</p></article>
+          </div>
+          <p class="sr-only" id="story-position" role="status"></p>
+        </div>
+      </div>
+      <template id="review-template">
+        <article class="story"><header class="review-header"><img data-review-image width="44" height="44" alt=""><div><h3 data-review-name></h3><p data-review-profile></p></div></header><meter data-review-rating min="0" max="5" aria-label="Avaliação de 0 a 5 estrelas"></meter><blockquote data-review-quote></blockquote><footer><time data-review-date></time><span data-review-source></span><span data-review-verified hidden>Verificada</span></footer></article>
+      </template>
+    </section>
+
+    <section class="section faq-section" id="perguntas" aria-labelledby="faq-title">
+      <div class="wrap faq-layout">
+        <div class="section-copy" data-reveal><p class="kicker"><span></span> Perguntas frequentes</p><h2 id="faq-title">Antes de começar.</h2><a class="button button-dark" href="#contato">Conhecer os próximos passos</a></div>
+        <div class="faq-list" data-reveal>
+          <details><summary>O que é a ViaTrack?</summary><p>É uma plataforma web de monitoramento veicular que reúne mapa, veículos, rastreadores e registros da operação. A demonstração pública usa dados simulados.</p></details>
+          <details><summary>Preciso instalar um rastreador?</summary><p>Você pode testar a demonstração sem equipamento. Para receber a posição real de um veículo, é necessário um rastreador instalado e integrado que envie telemetria.</p></details>
+          <details><summary>Posso acompanhar pelo celular?</summary><p>Sim. Acesse sua conta no navegador do celular ou do computador.</p></details>
+          <details><summary>Posso cadastrar vários veículos?</summary><p>A área administrativa permite organizar os veículos e equipamentos da operação. O perfil de cliente consulta os itens vinculados à sua conta.</p></details>
+          <details><summary>Quais rastreadores são compatíveis?</summary><p>O cadastro guarda a identificação do equipamento. A compatibilidade para receber posições deve ser validada para cada modelo e integração.</p></details>
+          <details><summary>Como posso contratar?</summary><p id="faq-sales">Você pode explorar o painel e criar sua conta para conhecer a plataforma. As condições comerciais ainda não estão publicadas.</p></details>
+          <details><summary>Como minhas informações são protegidas?</summary><p>O painel exige autenticação. As permissões da conta controlam quais dados cadastrados e quais funções ficam acessíveis em cada perfil.</p></details>
+          <details><summary>A ViaTrack substitui um seguro veicular?</summary><p>A ViaTrack é uma plataforma de monitoramento. Cobertura e indenização são serviços de seguro.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact" id="contato" aria-labelledby="contact-title">
+      <svg class="contact-route" viewBox="0 0 520 280" fill="none" aria-hidden="true" focusable="false">
+        <path pathLength="1" d="M16 259h89l62-71h106l87-87h84l59-68"/>
+        <circle cx="273" cy="188" r="5"/><circle cx="444" cy="101" r="5"/><circle cx="503" cy="33" r="11"/>
+      </svg>
+      <div class="wrap contact-content" data-reveal>
+        <p class="kicker"><span></span> Próximos passos</p>
+        <h2 id="contact-title">O controle do seu<br> veículo começa aqui.</h2>
+        <p id="contact-copy">Crie sua conta para conhecer a área do cliente ou teste a demonstração agora mesmo.</p>
+        <div class="actions" id="contact-actions">
+          <a class="button button-bright" id="contact-primary" href="/painel.html?modo=cadastro">Criar conta</a>
+          <a class="button button-outline" href="#demonstracao">Testar demonstração</a>
+        </div>
+      </div>
+      <template id="plan-template">
+        <article class="plan"><p data-plan-highlight hidden></p><h3 data-plan-name></h3><p><strong data-plan-price></strong> <span data-plan-period></span></p><p data-plan-vehicle-limit></p><ul data-plan-features></ul><a class="button button-dark" data-plan-action>Contratar</a></article>
+      </template>
+      <!-- contact-config -->
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-layout">
+      <div><a class="wordmark" href="/" aria-label="ViaTrack, início"><img src="/media/viatrack.svg" width="36" height="36" alt=""><span>Via<span>Track</span></span></a><p>Plataforma web de monitoramento veicular.</p></div>
+      <nav aria-label="Navegação do rodapé"><a href="#solucoes">Soluções</a><a href="#demonstracao">Demonstração</a><a href="#sobre">Sobre nós</a><a href="#perguntas">Perguntas frequentes</a><a href="#contato">Contato</a><a href="/painel.html">Área do cliente</a></nav>
+      <p class="copyright">© ViaTrack. Todos os direitos reservados.</p>
+    </div>
+  </footer>
 </body>
 </html>
+

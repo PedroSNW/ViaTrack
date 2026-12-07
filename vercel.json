@@ -5,7 +5,17 @@
   "headers": [
     {
       "source": "/api/auth-config.json",
-      "headers": [{"key": "Cache-Control", "value": "no-store"}]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "redesign-viatrack": false
+    }
+  }
 }

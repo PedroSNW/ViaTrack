@@ -4,5 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs"
+  },
+  "dependencies": {
+    "gsap": "3.13.0",
+    "lucide-static": "0.544.0"
   }
 }
