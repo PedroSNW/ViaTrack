@@ -12,6 +12,7 @@
 <script src="/preferences.js"></script>
 <link rel="stylesheet" href="/account.css">
 <link rel="stylesheet" href="/customization.css">
+<link rel="stylesheet" href="/live-telemetry.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -72,14 +73,19 @@
   <div id="metrics" class="metrics"></div>
   <div class="dashboard">
     <section class="panel map-panel" aria-label="Mapa da operação">
-      <div class="panel-heading"><div><h2>Mapa da operação</h2><p>Belo Horizonte, MG · posições simuladas</p></div><div id="marker-counter" class="pill"></div></div>
+      <div class="panel-heading"><div><h2>Mapa da operação</h2><p id="live-status"></p></div><div id="marker-counter" class="pill"></div></div>
       <div class="map" id="map">
-        </div><div class="legend"><span><i class="dot moving"></i>Em movimento</span><span><i class="dot stopped"></i>Parado</span><span><i class="dot offline"></i>Sem sinal</span></div>
+        </div><div class="legend"><span><i class="dot moving"></i>Em movimento</span><span><i class="dot stopped"></i>Parado</span><span><i class="dot offline"></i>Última posição disponível</span></div>
     </section>
     <section class="panel fleet-panel" aria-label="Veículos no mapa">
       <div class="panel-heading"><div><h2 id="fleet-title">Veículos</h2><p id="fleet-subtitle">Selecione para localizar no mapa</p></div><i class="panel-icon" data-icon="car"></i></div>
       <div class="fleet-tools"><label class="search"><i data-icon="search"></i><input id="vehicle-search" type="search" placeholder="Buscar veículo, placa ou identificação" aria-label="Buscar veículo, placa ou identificação"></label></div>
       <div id="vehicle-list" class="vehicle-list"></div>
+      <section id="fleet-detail" class="fleet-detail" aria-labelledby="fleet-detail-name" hidden>
+        <h3 id="fleet-detail-name"></h3><dl id="fleet-detail-values"></dl>
+        <button type="button" class="button" id="toggle-path" aria-pressed="false">Mostrar trajeto</button>
+        <p id="path-status" role="status"></p>
+      </section>
       <div class="fleet-footer"><button type="button" class="text-button" data-open="vehicles">Abrir lista de veículos <i data-icon="list"></i></button></div>
     </section>
   </div>

@@ -1,0 +1,7 @@
+project_id = "viatrack-vercel"
+
+[functions.flespi-ingest]
+verify_jwt = false
+
+[functions.flespi-admin]
+verify_jwt = true

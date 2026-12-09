@@ -1,4 +1,5 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const url = process.env.SUPABASE_URL?.trim();
 const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -9,7 +10,7 @@ if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url ?? '') ||
   process.exit(1);
 }
 
-cpSync('ui', 'public', { recursive: true });
+cpSync(resolve('ui'), resolve('public'), { recursive: true });
 mkdirSync('public/api', { recursive: true });
 writeFileSync('public/api/auth-config.json', JSON.stringify({ enabled: true, url, publishableKey }));
 

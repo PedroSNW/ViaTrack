@@ -1,8 +1,8 @@
-import { demoVehicleCard } from './demo-photos.js';
 import { loadRegisteredVehicles } from './vehicle-photos.js';
 import { prepareAuth } from './auth.js';
-import { createDemoTelemetry, demoProfiles, statusLabels } from './telemetry.js';
-import { fleetMap,releaseMap } from './map.js';
+import { displayDate, readHistory, statusLabels, watchFleet } from './live-telemetry.js';
+import { mountTrackerAdmin } from './tracker-admin.js';
+import { fleetMap,releaseMap } from './openstreetmap.js';
 import { showRegistry } from './registry.js';
 import { accountStore, preferences } from './account-store.js';
 import { glyph, mountAccountMenu } from './account-menu.js';
@@ -30,19 +30,25 @@ const icons = {
 const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
 const hydrateIcons = root => root.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
 const byId = id => document.getElementById(id);
-const readableTime = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit', second:'2-digit' });
-const readableDate = new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
-const source = createDemoTelemetry();
-const state = { role:'client', page:'overview', selected:null, zoom:1, query:'' };
+
+const state = { role:'client', page:'overview', selected:null, query:'' };
 const pageDescriptions = {
   settings:['Configurações','Personalize sua conta e sua experiência na ViaTrack.','Personalize sua conta e sua experiência na ViaTrack.'],
-  trackers:['Rastreadores','Cadastre os equipamentos vinculados à sua conta.','Consulte os equipamentos vinculados à sua conta.'],
+  trackers:['Rastreadores','Cadastre equipamentos físicos e aprove vínculos a veículos.','Consulte os equipamentos vinculados à sua conta.'],
   overview:['Visão geral','Acompanhe a localização e o status da sua frota em um só lugar.','Acompanhe a localização e o status do veículo vinculado à sua conta.'],
   vehicles:['Veículos','Consulte a identificação, o status e a última posição dos veículos.','Consulte a identificação, o status e a última posição do seu veículo.'],
   history:['Histórico','Consulte os registros de posição e status da frota.','Consulte os registros de posição e status do seu veículo.'],
   alerts:['Alertas','Acompanhe os eventos de operação dos veículos.','Acompanhe os eventos de operação do seu veículo.']
 };
-let snapshot;
+let snapshot = { vehicles: [], updatedAt: null, live: false, error: false };
+let fleet;
+let database;
+let closeAdmin;
+let route = [];
+let showPath = false;
+let pathRequest = 0;
+let historyRequest = 0;
+let historyOffset = 0;
 let account;
 let closeSettings;
 let closeMenu;
@@ -72,72 +78,189 @@ function changePage(page, push = false) {
   }
   state.page = page;
   state.query = '';
+  historyOffset = 0;
+  showPath = false;
+  ++pathRequest;
+  route = [];
   mobileMenu(false);
   render();
 }
 
 function filteredVehicles() {
   const search = state.query.trim().toLocaleLowerCase('pt-BR');
-  return snapshot.vehicles.filter(v => [v.name,v.plate,v.area].some(value => value.toLocaleLowerCase('pt-BR').includes(search)));
+  return snapshot.vehicles.filter(v => [v.name, v.plate].some(value => value.toLocaleLowerCase('pt-BR').includes(search)));
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
 function statusBadge(status) {
-  return '<span class="state-label ' + status + '">' + icon(status) + statusLabels[status] + '</span>';
+  const mark = ['moving', 'stopped', 'offline'].includes(status) ? status : 'locate';
+  return '<span class="state-label ' + status + '">' + icon(mark) + statusLabels[status] + '</span>';
+}
+
+function selectedVehicle() {
+  return snapshot.vehicles.find(vehicle => vehicle.id === state.selected);
 }
 
 function renderVehicleList() {
   const rows = filteredVehicles();
-  byId('vehicle-list').innerHTML = rows.length ? rows.map(v =>
+  const list = byId('vehicle-list');
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.select : null;
+  list.innerHTML = rows.length ? rows.map(v =>
     '<button type="button" class="vehicle-row ' + (state.selected === v.id ? 'selected' : '') + '" data-select="' + v.id + '" aria-pressed="' + (state.selected === v.id) + '">' +
-    '<span class="vehicle-icon ' + v.status + '">' + icon('car') + '</span><span class="vehicle-info"><strong>' + v.name + '</strong><small>' + v.plate + ' · ' + v.area + '</small></span>' +
-    '<span class="vehicle-state">' + statusBadge(v.status) + '<small>' + (v.speed === null ? 'Última posição' : v.speed + ' km/h') + '</small></span></button>'
-  ).join('') : '<p class="empty">Nenhum veículo encontrado.</p>';
-  byId('marker-counter').textContent = rows.length === 1 ? '1 veículo' : rows.length + ' veículos';
+    '<span class="vehicle-icon ' + v.status + '">' + icon('car') + '</span><span class="vehicle-info"><strong>' + escapeHtml(v.name) +
+    '</strong><small>' + escapeHtml(v.plate || 'Placa não informada') + '</small></span>' +
+    '<span class="vehicle-state">' + statusBadge(v.status) + '<small>' +
+    (v.positionRecord?.speed_kmh == null ? 'Velocidade indisponível' : v.positionRecord.speed_kmh + ' km/h') + '</small></span></button>'
+  ).join('') : '<p class="empty">' + (snapshot.error ? 'Localizações temporariamente indisponíveis.' :
+    snapshot.updatedAt ? 'Nenhum veículo vinculado encontrado.' : 'Consultando veículos…') + '</p>';
+  if (focused) list.querySelector('[data-select="' + focused + '"]')?.focus({ preventScroll: true });
+  const count = rows.filter(v => v.position).length;
+  byId('marker-counter').textContent = count === 1 ? '1 no mapa' : count + ' no mapa';
 }
 
-function renderMap(focus=false){
-  const element=byId('map');if(!element)return;
-  fleetMap(element,filteredVehicles(),state.selected,icon,id=>{
-    state.selected=id;renderVehicleList();renderMap(true);
-  },focus);
+function renderMap(focus = false) {
+  const element = byId('map');
+  if (!element) return;
+  const rows = filteredVehicles().map(v => ({ ...v, statusLabel: statusLabels[v.status] }));
+  fleetMap(element, rows, state.selected, icon, id => selectVehicle(id, true), focus,
+    rows.some(row => row.id === state.selected) ? route : []);
+}
+
+function renderSelected() {
+  const vehicle = selectedVehicle();
+  const detail = byId('fleet-detail');
+  detail.hidden = !vehicle;
+  if (!vehicle) return;
+  const position = vehicle.positionRecord;
+  const signal = vehicle.communication;
+  const ignition = signal?.ignition == null ? 'Indisponível' : signal.ignition ? 'Ligada' : 'Desligada';
+  byId('fleet-detail-name').textContent = vehicle.name;
+  byId('fleet-detail-values').innerHTML = [
+    ['Última comunicação', displayDate(signal?.last_received_at)],
+    ['Horário GPS', displayDate(position?.gps_at)],
+    ['Velocidade', position?.speed_kmh == null ? 'Indisponível' : position.speed_kmh + ' km/h'],
+    ['Direção', position?.direction_deg == null ? 'Indisponível' : position.direction_deg + '°'],
+    ['Ignição', ignition]
+  ].map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + escapeHtml(value) + '</dd></div>').join('');
+  byId('toggle-path').disabled = !vehicle.position;
+  byId('toggle-path').textContent = showPath ? 'Ocultar trajeto' : 'Mostrar trajeto';
+  byId('toggle-path').setAttribute('aria-pressed', String(showPath));
+}
+
+async function refreshPath() {
+  const vehicle = selectedVehicle();
+  const request = ++pathRequest;
+  if (!vehicle?.position || !showPath) return;
+  const notice = byId('path-status');
+  if (!notice) return;
+  notice.textContent = 'Consultando histórico…';
+  try {
+    const points = await readHistory(database, { integrationId: vehicle.integrationId });
+    if (request !== pathRequest || !notice.isConnected) return;
+    route = points.reverse().map(point => [point.latitude, point.longitude]);
+    notice.textContent = points.length > 1 ? points.length + ' pontos GPS registrados' :
+      'São necessários dois pontos GPS para exibir o trajeto.';
+    renderMap();
+  } catch {
+    if (request !== pathRequest || !notice.isConnected) return;
+    route = [];
+    notice.textContent = 'Não foi possível consultar o trajeto.';
+    renderMap();
+  }
+}
+
+function selectVehicle(id, focus) {
+  if (id !== state.selected) {
+    showPath = false;
+    ++pathRequest;
+    route = [];
+    byId('path-status').textContent = '';
+  }
+  state.selected = id;
+  renderVehicleList();
+  renderSelected();
+  renderMap(focus);
+  const vehicle = selectedVehicle();
+  if (vehicle) announce(vehicle.position ? 'Veículo localizado no mapa.' : statusLabels[vehicle.status] + '.');
+}
+
+function updateOverview() {
+  const metrics = [
+    ['Veículos', 'car', snapshot.vehicles.length, 'Vínculos aprovados'],
+    ['Em movimento', 'moving', snapshot.vehicles.filter(v => v.status === 'moving').length, 'Movimento ou velocidade registrados'],
+    ['Parados', 'stopped', snapshot.vehicles.filter(v => v.status === 'stopped').length, 'Última posição sem deslocamento'],
+    ['Sem comunicação', 'offline', snapshot.vehicles.filter(v => v.status === 'offline').length, 'Mais de 15 min desde a última mensagem']
+  ];
+  byId('metrics').innerHTML = metrics.map(([title, key, value, caption]) =>
+    '<article class="metric"><p class="metric-title">' + title + '</p><strong>' + value + '</strong><span class="metric-icon ' + key + '">' + icon(key) + '</span><small>' + caption + '</small></article>'
+  ).join('');
+  byId('updated-at').textContent = snapshot.error ? 'Falha ao consultar telemetria' : snapshot.updatedAt ?
+    'Consulta às ' + displayDate(snapshot.updatedAt) + ' (Brasília)' : 'Carregando telemetria…';
+  byId('live-status').textContent = snapshot.live && !snapshot.error ? 'Atualização em tempo real' : 'Tempo real indisponível';
+  if (!selectedVehicle()) {
+    state.selected = null;
+    route = [];
+    showPath = false;
+    ++pathRequest;
+    byId('path-status').textContent = '';
+  }
+  renderVehicleList();
+  renderSelected();
+  renderMap();
 }
 
 function renderOverview() {
   byId('content').append(byId('overview-template').content.cloneNode(true));
-  const metrics = [
-    ['Veículos','car',snapshot.vehicles.length,'Veículos vinculados'],
-    ['Em movimento','moving',snapshot.vehicles.filter(v => v.status === 'moving').length,'Ignição e deslocamento'],
-    ['Parados','stopped',snapshot.vehicles.filter(v => v.status === 'stopped').length,'Sem deslocamento'],
-    ['Sem sinal','offline',snapshot.vehicles.filter(v => v.status === 'offline').length,'Última posição registrada']
-  ];
-  byId('metrics').innerHTML = metrics.map(([title,key,value,caption]) =>
-    '<article class="metric"><p class="metric-title">' + title + '</p><strong>' + value + '</strong><span class="metric-icon ' + key + '">' + icon(key) + '</span><small>' + caption + '</small></article>'
-  ).join('');
   byId('vehicle-search').value = state.query;
-  if (state.role === 'client') byId('fleet-title').textContent = 'Meu veículo';
-  byId('updated-at').textContent = 'Atualizado às ' + readableTime.format(snapshot.updatedAt) + ' (Brasília)';
-  renderVehicleList();
-  renderMap();
-
+  if (state.role === 'client') byId('fleet-title').textContent = 'Meus veículos';
+  byId('toggle-path').onclick = () => {
+    showPath = !showPath;
+    renderSelected();
+    if (showPath) void refreshPath();
+    else {
+      ++pathRequest;
+      route = [];
+      byId('path-status').textContent = '';
+      renderMap();
+    }
+  };
+  updateOverview();
 }
 
 const tables = {
-  history: { headers:['Veículo','Região','Status','Registro (Brasília)'], title:'Registros de posição', empty:'Nenhum registro disponível.' },
-  alerts: { headers:['Evento','Veículo','Descrição','Registro (Brasília)'], title:'Eventos registrados', empty:'Nenhum alerta disponível.' }
+  history: { headers: ['Veículo', 'Localização', 'Velocidade', 'Horário GPS (Brasília)'], title: 'Registros de posição',
+    empty: 'Nenhuma posição registrada.' },
+  alerts: { headers: ['Veículo', 'Evento', 'Horário (Brasília)'], title: 'Eventos registrados', empty: 'Nenhum alerta disponível.' }
 };
 
-function renderTableRows() {
+async function renderTableRows() {
   const table = tables[state.page];
-  const names = new Map(snapshot.vehicles.map(v => [v.id,v.name]));
-  let rows;
-  if (state.page === 'history') {
-    rows = snapshot.history.map(event => [names.get(event.vehicleId),event.area,statusBadge(event.status),readableDate.format(event.time)]);
-  } else {
-    rows = snapshot.alerts.map(event => [event.message,names.get(event.vehicleId),event.detail,readableDate.format(event.time)]);
+  const alerts = state.page === 'alerts';
+  const body = byId('table-body');
+  const request = ++historyRequest;
+  try {
+    const data = await readHistory(database, { alerts, offset: historyOffset });
+    if (request !== historyRequest || !body.isConnected) return;
+    const names = new Map(snapshot.vehicles.map(v => [v.integrationId, v.name]));
+    const rows = data.map(row => {
+      const name = names.get(row.integration_id) || 'Veículo vinculado';
+      return alerts ? [name, row.motion_alarm ? 'Alarme de movimento' : 'Posição inválida', displayDate(row.gps_at)] :
+        [name, row.latitude.toFixed(5) + ', ' + row.longitude.toFixed(5),
+          row.speed_kmh == null ? 'Indisponível' : row.speed_kmh + ' km/h', displayDate(row.gps_at)];
+    });
+    body.innerHTML = rows.length ? rows.map(row => '<tr>' + row.map(value => '<td>' + escapeHtml(value) + '</td>').join('') + '</tr>').join('') :
+      '<tr><td colspan="' + table.headers.length + '">' + table.empty + '</td></tr>';
+    byId('history-next').disabled = data.length < 50;
+    byId('history-prev').disabled = historyOffset === 0;
+    if (alerts && historyOffset === 0) byId('alert-count').textContent = data.length === 50 ? '50+' : String(data.length);
+  } catch {
+    if (request !== historyRequest || !body.isConnected) return;
+    body.innerHTML = '<tr><td colspan="' + table.headers.length + '">Não foi possível carregar os registros.</td></tr>';
   }
-  byId('table-body').innerHTML = rows.length ?
-    rows.map(row => '<tr>' + row.map(value => '<td>' + value + '</td>').join('') + '</tr>').join('') :
-    '<tr><td colspan="' + table.headers.length + '">' + table.empty + '</td></tr>';
 }
 
 function filterVehicleCards() {
@@ -159,30 +282,49 @@ function renderVehicles() {
     '<div class="vehicle-gallery-grid" id="vehicle-cards"></div>' +
     '<p class="empty" id="vehicle-empty" hidden>Nenhum veículo encontrado.</p></section>';
   const grid = byId('vehicle-cards');
-  for (const vehicle of snapshot.vehicles) {
-    grid.insertAdjacentHTML('beforeend', demoVehicleCard(
-      vehicle, statusBadge(vehicle.status), readableDate.format(vehicle.observedAt)
-    ));
-    grid.lastElementChild.dataset.vehicleSearch = [vehicle.name, vehicle.plate, vehicle.area].join(' ');
-  }
   byId('vehicle-search').value = state.query;
   filterVehicleCards();
-  void loadRegisteredVehicles(grid, byId('vehicle-catalog-status'), filterVehicleCards);
+  void loadRegisteredVehicles(grid, byId('vehicle-catalog-status'), () => {
+    filterVehicleCards();
+    updateVehicleCards();
+  });
+}
+
+function updateVehicleCards() {
+  const fleetById = new Map(snapshot.vehicles.map(vehicle => [vehicle.id, vehicle]));
+  for (const card of byId('vehicle-cards').children) {
+    const vehicle = fleetById.get(card.dataset.vehicleId);
+    card.querySelector('.demo-vehicle-status').textContent = snapshot.error ? 'Telemetria indisponível' :
+      vehicle ? statusLabels[vehicle.status] : 'Aguardando vinculação';
+    card.querySelector('[data-locate]').hidden = !vehicle?.position;
+  }
 }
 
 function renderTable() {
   const table = tables[state.page];
   byId('content').innerHTML = '<section class="panel page-panel"><div class="panel-heading"><h2>' + table.title + '</h2></div>' +
     '<div class="table-wrap" tabindex="0" aria-label="' + table.title + '"><table class="data-table"><thead><tr>' +
-    table.headers.map(title => '<th scope="col">' + title + '</th>').join('') + '</tr></thead><tbody id="table-body"></tbody></table></div></section>';
-  renderTableRows();
+    table.headers.map(title => '<th scope="col">' + title + '</th>').join('') + '</tr></thead><tbody id="table-body"></tbody></table></div>' +
+    '<div class="history-actions"><button type="button" class="button" id="history-prev" disabled>Anterior</button>' +
+    '<button type="button" class="button" id="history-next" disabled>Próxima</button>' +
+    '<button type="button" class="button" id="history-refresh">Atualizar registros</button></div></section>';
+  function paginate(delta) {
+    historyOffset += delta;
+    byId('history-prev').disabled = byId('history-next').disabled = true;
+    void renderTableRows();
+  }
+  byId('history-prev').onclick = () => paginate(-50);
+  byId('history-next').onclick = () => paginate(50);
+  byId('history-refresh').onclick = () => { void renderTableRows(); };
+  void renderTableRows();
 }
 
 function render() {
   closeSettings?.();
   closeSettings = null;
+  closeAdmin?.();
+  closeAdmin = null;
   releaseMap();
-  snapshot = source.snapshot(demoProfiles[state.role]);
   const client = state.role === 'client';
   const [name,adminDescription,clientDescription] = pageDescriptions[state.page];
   const title = client && state.page === 'vehicles' ? 'Meu veículo' : name;
@@ -193,7 +335,6 @@ function render() {
   const vehiclesButton = byId('vehicles-label').parentElement;
   vehiclesButton.title = byId('vehicles-label').textContent;
   vehiclesButton.setAttribute('aria-label',vehiclesButton.title);
-  byId('alert-count').textContent = snapshot.alerts.length;
   document.querySelectorAll('[data-page]').forEach(button => {
     if (button.dataset.page === state.page) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
@@ -201,7 +342,13 @@ function render() {
   byId('content').replaceChildren();
   if (state.page === 'settings') closeSettings = showSettings(byId('content'), state.category, account);
   else if (state.page === 'overview') renderOverview();
-  else if(state.page==='trackers')showRegistry(byId('content'), state.role);
+  else if (state.page === 'trackers') {
+    const content = byId('content');
+    const registry = document.createElement('div');
+    content.append(registry);
+    void showRegistry(registry, state.role);
+    if (!client) closeAdmin = mountTrackerAdmin(content, database);
+  }
   else if (state.page === 'vehicles') renderVehicles();
   else renderTable();
   byId('refresh').hidden=state.page!=='overview';
@@ -216,20 +363,10 @@ document.addEventListener('click',event => {
     byId('title').setAttribute('tabindex','-1');
     byId('title').focus();
   }
-  if (button.dataset.select) {
-    const selector = '.' + (button.classList.contains('map-marker') ? 'map-marker' : 'vehicle-row') + '[data-select="' + button.dataset.select + '"]';
-    state.selected = state.selected === button.dataset.select ? null : button.dataset.select;
-    renderVehicleList();
-    renderMap(true);
-    document.querySelector(selector)?.focus({preventScroll:true});
-    if (state.selected) announce('Veículo localizado no mapa.');
-  }
+  if (button.dataset.select) selectVehicle(button.dataset.select, true);
   if (button.dataset.locate) {
-    state.selected = button.dataset.locate;
-    state.zoom = 1;
     changePage('overview', true);
-    renderMap(true);
-    announce('Veículo localizado no mapa.');
+    selectVehicle(button.dataset.locate, true);
   }
 
 });
@@ -241,11 +378,7 @@ byId('content').addEventListener('input',event => {
     renderMap();
   } else if (state.page === 'vehicles') filterVehicleCards();
 });
-byId('refresh').addEventListener('click',() => {
-  source.advance();
-  render();
-  announce('Atualizado às ' + readableTime.format(snapshot.updatedAt) + '.');
-});
+byId('refresh').addEventListener('click', () => { void fleet?.refresh(); });
 byId('menu-toggle').addEventListener('click',() => mobileMenu(!byId('sidebar').classList.contains('open')));
 document.addEventListener('keydown',event => {
   if (event.key === 'Escape' && byId('sidebar').classList.contains('open')) {
@@ -275,6 +408,8 @@ function onRoute() {
 window.addEventListener('hashchange',onRoute);
 await prepareAuth(async (role,user,client,storageKey) => {
   closeMenu?.();
+  closeAdmin?.();
+  fleet?.dispose();
   closeSettings?.();
   closeSettings = null;
   account?.dispose();
@@ -284,6 +419,19 @@ await prepareAuth(async (role,user,client,storageKey) => {
   const store = account = accountStore(client,user,role,storageKey);
   state.role = role;
   state.selected = null;
+  database = client;
+  snapshot = { vehicles: [], updatedAt: null, live: false, error: false };
+  byId('alert-count').textContent = '';
+  fleet = watchFleet(client, next => {
+    const previousGps = selectedVehicle()?.positionRecord?.gps_at;
+    snapshot = next;
+    if (byId('map')) {
+      updateOverview();
+      if (showPath && previousGps !== selectedVehicle()?.positionRecord?.gps_at) void refreshPath();
+    } else if (byId('vehicle-cards')) updateVehicleCards();
+    else if (byId('table-body') && historyOffset === 0) void renderTableRows();
+  });
+  void fleet.refresh();
   closeMenu = mountAccountMenu(byId('panel-account'),store);
   await Promise.race([store.ready,new Promise(resolve => setTimeout(resolve,900))]);
   if (store === account && !document.querySelector('.shell').hidden) changePage(readRoute());

@@ -27,10 +27,12 @@ function createVehicleCard(tracker, bucket, canUpload) {
   const path = tracker.id + '/vehicle.png';
   const card = document.createElement('article');
   card.className = 'vehicle-photo-card fleet-vehicle-card';
+  card.dataset.vehicleId = tracker.id;
   card.dataset.vehicleSearch = [tracker.label, tracker.plate].filter(Boolean).join(' ');
   card.innerHTML = `<div class="vehicle-photo-frame"><span>Sem foto</span><img loading="lazy" hidden></div>
     <div class="vehicle-photo-details"><h3></h3><p class="vehicle-photo-plate"></p>
-    <p class="demo-vehicle-status">Aguardando primeiro sinal</p>
+    <p class="demo-vehicle-status">Consultando telemetria…</p>
+    <button type="button" class="button" data-locate="${tracker.id}" hidden>Localizar no mapa</button>
     <label class="button vehicle-photo-upload"><span>Adicionar foto PNG</span>
     <input type="file" accept="image/png,.png" class="visually-hidden"></label>
     <p class="vehicle-photo-status" role="status"></p></div>`;

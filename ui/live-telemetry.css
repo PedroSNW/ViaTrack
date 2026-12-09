@@ -1,0 +1,32 @@
+.tracker-admin { margin-top: 1rem; padding: 0 1rem 1rem; }
+.tracker-admin .panel-heading { padding-inline: 0; }
+.tracker-enrollment { padding: .9rem; border: 1px solid var(--ui-edge); border-radius: .75rem; }
+.tracker-enrollment summary { cursor: pointer; font-weight: 700; }
+.tracker-enrollment .tracker-form { margin-top: 1rem; }
+.tracker-list-header, .tracker-copy, .history-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; margin-top: .8rem; }
+.tracker-list-header .search { flex: 1 1 17rem; }
+.tracker-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: .85rem; }
+.tracker-card { border: 1px solid var(--ui-edge); border-radius: .8rem; padding: 1rem; min-width: 0; }
+.tracker-card > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: start; }
+.tracker-card h3, .fleet-detail h3 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+.tracker-card p, .fleet-detail p { color: var(--ui-muted); font-size: .85rem; margin: .35rem 0 0; }
+.tracker-card p:empty, .tracker-admin p:empty, .fleet-detail p:empty { display: none; }
+.tracker-fields, .fleet-detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1rem; margin: .75rem 0; }
+:is(.tracker-fields,.fleet-detail) dt { color: var(--ui-muted); font-size: .76rem; }
+:is(.tracker-fields,.fleet-detail) dd { margin: .12rem 0 0; font-size: .86rem; overflow-wrap: anywhere; }
+.tracker-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; align-items: end; }
+.tracker-card .tracker-form { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--ui-edge); }
+.tracker-form label { display: grid; gap: .25rem; font-size: .82rem; font-weight: 650; min-width: 0; }
+.tracker-form :is(input, select) { width: 100%; padding: .55rem; border: 1px solid var(--ui-edge); border-radius: .4rem; background: var(--ui-surface); color: var(--ui-text); }
+.tracker-admin button:disabled, .history-actions button:disabled, .fleet-detail button:disabled { opacity: .6; cursor: default; }
+.fleet-detail { padding: .85rem; margin: .35rem .85rem .8rem; border: 1px solid var(--ui-edge); border-radius: .65rem; background: var(--ui-raised); }
+.fleet-detail button { width: 100%; justify-content: center; }
+.geo-pin.active { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
+.geo-heading { display: inline-block; font-size: 1rem; }
+.state-label:is(.waiting, .invalid, .unavailable, .online) { color: var(--ui-muted); }
+.state-label.invalid { color: var(--ui-danger); }
+.state-label { white-space: normal; text-align: right; }
+@media (max-width: 440px) {
+  .tracker-form { grid-template-columns: minmax(0, 1fr); }
+  .tracker-list-header > button { width: 100%; justify-content: center; }
+}

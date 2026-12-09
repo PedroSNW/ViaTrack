@@ -18,7 +18,7 @@ export async function showRegistry(root, role){
   function display(trackers){
     list.replaceChildren();
     for(const row of trackers){
-      const item=document.createElement('li');item.textContent=[row.label,row.serial,row.plate,'Aguardando primeiro sinal'].filter(Boolean).join(' · ');list.append(item);
+      const item=document.createElement('li');item.textContent=[row.label,row.serial,row.plate].filter(Boolean).join(' · ');list.append(item);
     }
     if(!trackers.length)list.textContent='Nenhum equipamento cadastrado.';
   }
